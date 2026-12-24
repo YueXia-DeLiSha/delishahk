@@ -242,4 +242,9 @@ OLT会话与DHCP租约的同步失效：心跳丢失不仅导致ITMS未注册，
         <tag>崩坏三</tag>
       </tags>
   </entry>
+  <entry>
+    <title>default</title>
+    <url>/post/default/</url>
+    <content><![CDATA[]]></content>
+  </entry>
 </search>

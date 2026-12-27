@@ -1,4 +1,4 @@
-// Live2D 看板娘按需加载：不阻塞首屏，桌面端等页面空闲后加载，移动端等首次交互后加载
+// Live2D 看板娘延后加载：不阻塞首屏，页面 load 后空闲时自动加载
 // live2d_path 参数建议使用绝对路径
 const live2d_path = "/live2d-widget/";
 const live2d_tips_version = "20261228";
@@ -49,30 +49,16 @@ function startLive2d() {
 
 (function scheduleLive2d() {
 	const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
-	const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	const mobile = /Mobi|Android|iPhone|iPad|iPod|HarmonyOS/i.test(navigator.userAgent);
 	const saveData = conn.saveData === true || /(^|-)2g$/.test(conn.effectiveType || "");
 
-	// 省流模式 / 减少动效：不加载看板娘
-	if (reduceMotion || saveData) return;
-
-	const events = ["pointerdown", "touchstart", "keydown"];
-	const onFirstInteraction = () => {
-		events.forEach((ev) => window.removeEventListener(ev, onFirstInteraction, true));
-		startLive2d();
-	};
-
-	if (mobile) {
-		// 移动端：等用户首次交互后再加载，避免和首屏图片抢带宽
-		events.forEach((ev) => window.addEventListener(ev, onFirstInteraction, { capture: true, passive: true }));
-		return;
-	}
+	// 只在省流模式 / 2G 网络下跳过看板娘；其余设备统一在页面 load 后空闲时加载
+	if (saveData) return;
 
 	const idle = () => {
 		if ("requestIdleCallback" in window) {
-			window.requestIdleCallback(startLive2d, { timeout: 2500 });
+			window.requestIdleCallback(startLive2d, { timeout: 2000 });
 		} else {
-			setTimeout(startLive2d, 1200);
+			setTimeout(startLive2d, 800);
 		}
 	};
 

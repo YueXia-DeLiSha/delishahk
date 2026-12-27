@@ -27,11 +27,63 @@ function loadExternalResource(url, type) {
 	});
 }
 
+// 让 Live2D 的 model.moc 自动走 gzip 版本（服务端未对 .moc 压缩，619KB → 348KB；失败则回退原文件）
+function installMocGzipLoader() {
+	if (window.__mocGzipLoaderInstalled) return;
+	window.__mocGzipLoaderInstalled = true;
+	const XHR = window.XMLHttpRequest;
+	if (!XHR || !window.fetch || !window.Response || !window.DecompressionStream) return;
+	const origOpen = XHR.prototype.open;
+	const origSend = XHR.prototype.send;
+	const isMoc = (url) => typeof url === "string" && /(?:^|\/)model\.moc(?:[?#]|$)/.test(url);
+
+	XHR.prototype.open = function (method, url) {
+		if (isMoc(url)) {
+			this.__mocGzArgs = Array.prototype.slice.call(arguments);
+			return;
+		}
+		return origOpen.apply(this, arguments);
+	};
+
+	XHR.prototype.send = function () {
+		const args = this.__mocGzArgs;
+		if (!args) return origSend.apply(this, arguments);
+		const xhr = this;
+		delete xhr.__mocGzArgs;
+		const fallback = () => {
+			origOpen.apply(xhr, args);
+			origSend.call(xhr, null);
+		};
+		const gzUrl = new URL(String(args[1]) + ".gz", document.baseURI).href;
+		fetch(gzUrl)
+			.then((res) => {
+				if (!res.ok) throw new Error("moc.gz " + res.status);
+				return res.arrayBuffer();
+			})
+			.then((buf) => {
+				const head = new Uint8Array(buf, 0, 2);
+				if (head[0] !== 0x1f || head[1] !== 0x8b) return buf;
+				const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+				return new Response(stream).arrayBuffer();
+			})
+			.then((data) => {
+				Object.defineProperty(xhr, "readyState", { value: 4, configurable: true });
+				Object.defineProperty(xhr, "status", { value: 200, configurable: true });
+				Object.defineProperty(xhr, "response", { value: data, configurable: true });
+				Object.defineProperty(xhr, "responseText", { value: "", configurable: true });
+				if (typeof xhr.onload === "function") xhr.onload(new Event("load"));
+				else xhr.dispatchEvent(new Event("load"));
+			})
+			.catch(fallback);
+	};
+}
+
 let live2dStarted = false;
 
 function startLive2d() {
 	if (live2dStarted) return;
 	live2dStarted = true;
+	installMocGzipLoader();
 
 	Promise.all([
 		loadExternalResource(live2d_path + "waifu.css", "css"),

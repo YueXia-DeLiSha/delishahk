@@ -2,7 +2,7 @@
 // live2d_path 参数建议使用绝对路径
 const live2d_path = "/live2d-widget/";
 const live2d_tips_version = "20261228";
-const live2d_models_path = "/live2d_models/v2/";
+const live2d_models_path = "/live2d_models/";
 
 // 封装异步加载资源的方法
 function loadExternalResource(url, type) {

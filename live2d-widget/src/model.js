@@ -29,6 +29,10 @@ class Model {
         showMessage(message, 4000, 10);
         if (this.useCDN) {
             if (!this.modelList) await this.loadModelList();
+            if (!this.modelList.models[modelId]) {
+                modelId = 0;
+                localStorage.setItem("modelId", modelId);
+            }
             const target = randomSelection(this.modelList.models[modelId]);
             loadlive2d("live2d", `${this.cdnPath}model/${target}/index.json`);
         } else {
